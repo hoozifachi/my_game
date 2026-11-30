@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use std::fs;
 
 const MOVEMENT_SPEED: f32 = 200.0;
 
@@ -28,6 +29,11 @@ impl Shape {
 #[macroquad::main("My game")]
 async fn main() {
     rand::srand(miniquad::date::now() as u64);
+
+    let mut score: u32 = 0;
+    let mut highscore: u32 = fs::read_to_string("highscore.dat")
+        .map_or(Ok(0), |i| i.parse::<u32>())
+        .unwrap_or(0);
 
     let mut squares = vec![];
     let mut bullets: Vec<Shape> = vec![];
@@ -68,6 +74,9 @@ async fn main() {
 
             // Check for collisions
             if squares.iter().any(|square| circle.collides_with(square)) {
+                if score == highscore {
+                    fs::write("highscore.dat", highscore.to_string()).ok();
+                }
                 gameover = true;
             }
 
@@ -76,6 +85,8 @@ async fn main() {
                     if bullet.collides_with(square) {
                         bullet.collided = true;
                         square.collided = true;
+                        score += square.size.round() as u32;
+                        highscore = highscore.max(score);
                     }
                 }
             }
@@ -136,12 +147,25 @@ async fn main() {
             draw_circle(bullet.x, bullet.y, bullet.size / 2.0, RED);
         }
 
+        // Draw the score
+        draw_text(format!("Score: {}", score), 10.0, 35.0, 25.0, WHITE);
+        let highscore_text = format!("High score: {}", highscore);
+        let text_dimensions = measure_text(highscore_text.as_str(), None, 25, 1.0);
+        draw_text(
+            highscore_text.as_str(),
+            screen_width() - text_dimensions.width - 10.0,
+            35.0,
+            25.0,
+            WHITE,
+        );
+
         // Reset game over
         if gameover && is_key_pressed(KeyCode::Space) {
             squares.clear();
             bullets.clear();
             circle.x = screen_width() / 2.0;
             circle.y = screen_height() / 2.0;
+            score = 0;
             gameover = false;
         }
 
